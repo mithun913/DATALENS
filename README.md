@@ -1,69 +1,99 @@
-# DataLens - Dataset Quality Analyzer
+# DataLens — Dataset Quality Analyzer
 
-A comprehensive web application for analyzing dataset quality, built with FastAPI and React.
+DataLens is a full-stack application for auditing CSV datasets before exploratory analysis or machine learning. It turns a dataset into a structured quality report with interactive visualizations and practical recommendations.
 
-## Features
+## What it does
 
-- Upload CSV files for quality analysis
-- Comprehensive quality scoring (0-100 scale)
-- Per-column statistics and insights
-- Correlation matrix visualization
-- Leakage risk detection
-- Class imbalance analysis
-- Outlier detection
-- Data type breakdown
-- Skewness analysis
-- Memory usage analysis
-- AI-powered diagnosis and recommendations
+- Upload a CSV file and compute a quality score from 0–100.
+- Identify missing values, duplicate rows, and inconsistent column types.
+- Explore per-column statistics, cardinality, data types, memory usage, and a sample of the data.
+- Visualize numeric correlations, skewness, and IQR-based outliers.
+- Flag potential target leakage and class imbalance for further investigation.
+- Generate rule-based diagnoses and recommendations for data cleaning.
+- Export the analysis as JSON and revisit recent analysis summaries in the browser.
 
-## Local Development
+The quality score combines missing-value handling (40%), duplicates (30%), and type consistency (30%). Leakage and outlier warnings are diagnostic heuristics, not definitive proof of an issue. Recommendations are generated from statistical checks and rules, rather than an external AI service.
 
-### Backend
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload
+## Architecture
+
+```text
+CSV file → React/Vite dashboard → FastAPI /upload endpoint
+                                   ↓
+                          Pandas + NumPy analysis
+                                   ↓
+                          JSON quality report
+                                   ↓
+                       Charts, findings and export
 ```
 
-### Frontend
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, Vite, Recharts, Framer Motion, Axios |
+| Backend | Python, FastAPI, Pandas, NumPy |
+| Deployment configuration | Vercel (frontend), Render (backend) |
+
+The backend reads the uploaded CSV into memory and returns the report. Analysis summaries and settings are kept in browser local storage. Use sample, synthetic, or appropriately authorized datasets.
+
+## Run locally
+
+Install Python and Node.js/npm, then clone the repository. From the repository root, start the backend:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # macOS/Linux
+# .venv\Scripts\activate            # Windows
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --reload --port 8000
+```
+
+In a second terminal:
+
 ```bash
 cd frontend
-npm install
+npm ci
+```
+
+Create `frontend/.env.local` with:
+
+```dotenv
+VITE_API_URL=http://localhost:3000
+```
+
+Then run:
+
+```bash
 npm run dev
+```
+
+Open http://localhost:3000. The local Vite proxy sends `/upload` requests to port 8000. Using this same-origin URL avoids the backend's deployed-frontend CORS restriction. For a production build, use `npm run build`.
+
+## API
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/health` | API health check |
+| POST | `/upload` | Analyze a CSV supplied as multipart field `file`; optional query parameter `target_col` |
+
+After starting the backend, open http://localhost:8000/docs for the interactive API documentation.
+
+```bash
+curl http://localhost:8000/health
+curl -X POST -F "file=@sample.csv" http://localhost:8000/upload
+```
+
+Replace `sample.csv` with your own file path.
+
+## Repository structure
+
+```text
+backend/         FastAPI endpoint and statistical analysis
+frontend/        React dashboard and Vite configuration
+render.yaml      Backend deployment configuration
+vercel.json      Frontend deployment configuration
 ```
 
 ## Deployment
 
-This project is configured for a split deployment:
-
-- **Frontend** on Vercel
-- **Backend** on Render
-
-### Render backend
-- Backend service is defined in `render.yaml`
-- Render builds from `backend/requirements.txt`
-- Backend starts with `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
-
-### Vercel frontend
-- Frontend is built from `frontend/package.json`
-- Vercel uses `vercel.json` for the static frontend build
-- Set `VITE_API_URL` in Vercel environment variables to your Render backend URL
-
-### Deployment Steps
-1. Push the repository to GitHub
-2. Connect the repo to Render and deploy the backend using `render.yaml`
-3. Connect the repo to Vercel and deploy the frontend using `vercel.json`
-4. In Vercel project settings, set `VITE_API_URL` to the deployed Render backend URL
-
-### Local Development
-- Frontend: `cd frontend && npm install && npm run dev`
-- Backend: `cd backend && pip install -r requirements.txt && uvicorn main:app --reload`
-
-### Environment
-- `VITE_API_URL` should point to the Render backend URL in production
-- Locally, the frontend falls back to `http://localhost:8000`
-
-## API Endpoints
-
-- `POST /upload`: Upload and analyze a CSV file
-- `GET /health`: Health check endpoint
+- Render: install `backend/requirements.txt`, then start `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
+- Vercel: build the frontend using `frontend/package.json` and `vercel.json`; set `VITE_API_URL` to the deployed backend's base URL.
+- Configure the allowed frontend origin in the backend CORS middleware to match the intended frontend deployment.
