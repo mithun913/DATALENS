@@ -15,3 +15,8 @@ pip-delete-this-directory.txt
 .DS_Store
 dist/
 build/
+
+# Local environment variables
+.env
+.env.*
+!.env.example
